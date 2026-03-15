@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Streak Tracker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff;
+    --bg-secondary: #f5f5f4;
+    --bg-success: #eaf3de;
+    --bg-danger: #fcebeb;
+    --text: #1a1a18;
+    --text-secondary: #6b6b68;
+    --text-tertiary: #a0a09d;
+    --text-success: #3b6d11;
+    --text-danger: #a32d2d;
+    --border: rgba(0,0,0,0.12);
+    --border-secondary: rgba(0,0,0,0.22);
+    --border-danger: rgba(163,45,45,0.4);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a;
+      --bg-secondary: #2a2a27;
+      --bg-success: #173404;
+      --bg-danger: #501313;
+      --text: #f0efe8;
+      --text-secondary: #a0a09d;
+      --text-tertiary: #6b6b68;
+      --text-success: #c0dd97;
+      --text-danger: #f09595;
+      --border: rgba(255,255,255,0.12);
+      --border-secondary: rgba(255,255,255,0.22);
+      --border-danger: rgba(240,149,149,0.4);
+    }
+  }
+  body { font-family: var(--font); background: var(--bg-secondary); color: var(--text); min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 2rem 1rem; }
+  .wrap { width: 100%; max-width: 480px; }
+  .header { font-size: 12px; font-weight: 500; color: var(--text-secondary); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 1.5rem; }
+  .streak-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 2.5rem 1.5rem; text-align: center; margin-bottom: 1rem; }
+  .streak-num { font-size: 80px; font-weight: 500; line-height: 1; color: var(--text); }
+  .streak-unit { font-size: 15px; color: var(--text-secondary); margin-top: 6px; }
+  .milestone { font-size: 13px; margin-top: 14px; padding: 5px 14px; border-radius: var(--radius-md); display: inline-block; background: var(--bg-success); color: var(--text-success); }
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 1rem; }
+  .stat { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-md); padding: 14px 10px; text-align: center; }
+  .stat-val { font-size: 22px; font-weight: 500; color: var(--text); }
+  .stat-lbl { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
+  .actions { display: flex; gap: 10px; margin-bottom: 1.5rem; }
+  .btn { flex: 1; padding: 11px; font-size: 14px; border-radius: var(--radius-md); cursor: pointer; border: 0.5px solid var(--border-secondary); background: transparent; color: var(--text); font-family: var(--font); transition: background 0.15s; }
+  .btn:hover { background: var(--bg-secondary); }
+  .btn-danger { border-color: var(--border-danger); color: var(--text-danger); }
+  .btn-danger:hover { background: var(--bg-danger); }
+  .section-title { font-size: 12px; font-weight: 500; color: var(--text-secondary); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 10px; }
+  .history { display: flex; flex-direction: column; gap: 8px; }
+  .history-item { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-md); padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .history-days { font-size: 15px; font-weight: 500; color: var(--text); }
+  .history-date { font-size: 12px; color: var(--text-secondary); }
+  .empty { color: var(--text-tertiary); font-size: 14px; text-align: center; padding: 1rem 0; }
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 10; align-items: center; justify-content: center; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--bg); border-radius: var(--radius-lg); border: 0.5px solid var(--border); padding: 1.75rem; width: 300px; text-align: center; }
+  .modal h3 { font-size: 16px; font-weight: 500; margin-bottom: 8px; }
+  .modal p { font-size: 14px; color: var(--text-secondary); margin-bottom: 1.5rem; line-height: 1.6; }
+  .modal-btns { display: flex; gap: 10px; }
+  .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); font-size: 13px; padding: 8px 18px; border-radius: var(--radius-md); opacity: 0; transition: opacity 0.2s; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">Streak Tracker</div>
+
+  <div class="streak-card">
+    <div class="streak-num" id="streakNum">0</div>
+    <div class="streak-unit">days on current streak</div>
+    <div class="milestone" id="milestone" style="display:none"></div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat">
+      <div class="stat-val" id="bestStreak">0</div>
+      <div class="stat-lbl">best streak</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="totalAttempts">0</div>
+      <div class="stat-lbl">attempts</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="startDate">—</div>
+      <div class="stat-lbl">started</div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn" onclick="checkIn()">Check in today</button>
+    <button class="btn btn-danger" onclick="openReset()">Reset streak</button>
+  </div>
+
+  <div class="section-title">Past streaks</div>
+  <div class="history" id="history"></div>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3>Reset streak?</h3>
+    <p>Your current streak will be saved to history. A new streak starts from today.</p>
+    <div class="modal-btns">
+      <button class="btn" onclick="closeModal()" style="flex:1">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmReset()" style="flex:1">Reset</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const MILESTONES = [
+  [1,'1 day — first step'],
+  [3,'3 days — bronze'],
+  [7,'1 week — silver'],
+  [14,'2 weeks — gold'],
+  [30,'30 days — platinum'],
+  [60,'60 days — diamond'],
+  [90,'90 days — legend'],
+  [180,'180 days — master'],
+  [365,'1 year — champion'],
+];
+
+function getState() {
+  try {
+    const raw = localStorage.getItem('nofap_tracker_v1');
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return { startDate: null, lastCheckin: null, currentDays: 0, bestStreak: 0, totalAttempts: 0, history: [] };
+}
+
+function saveState(s) {
+  try { localStorage.setItem('nofap_tracker_v1', JSON.stringify(s)); } catch(e) {}
+}
+
+function today() { return new Date().toISOString().split('T')[0]; }
+
+function daysBetween(a, b) {
+  return Math.round((new Date(b) - new Date(a)) / 86400000);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function render() {
+  const s = getState();
+  const days = s.currentDays || 0;
+  document.getElementById('streakNum').textContent = days;
+  document.getElementById('bestStreak').textContent = s.bestStreak || 0;
+  document.getElementById('totalAttempts').textContent = s.totalAttempts || 0;
+  if (s.startDate) {
+    const d = new Date(s.startDate + 'T12:00:00');
+    document.getElementById('startDate').textContent = (d.getMonth()+1)+'/'+(d.getDate());
+  } else {
+    document.getElementById('startDate').textContent = '—';
+  }
+
+  const ms = document.getElementById('milestone');
+  let badge = null;
+  for (const [n, label] of MILESTONES) { if (days >= n) badge = label; }
+  if (badge && days > 0) { ms.textContent = badge; ms.style.display = 'inline-block'; }
+  else ms.style.display = 'none';
+
+  const hist = document.getElementById('history');
+  const entries = (s.history || []).slice().reverse();
+  if (entries.length === 0) {
+    hist.innerHTML = '<div class="empty">No past streaks yet</div>';
+  } else {
+    hist.innerHTML = entries.map(e => `
+      <div class="history-item">
+        <div>
+          <div class="history-days">${e.days} day${e.days!==1?'s':''}</div>
+          <div class="history-date">ended ${e.endDate}</div>
+        </div>
+        <div class="history-date">started ${e.startDate}</div>
+      </div>
+    `).join('');
+  }
+}
+
+function checkIn() {
+  const s = getState();
+  const t = today();
+  if (!s.startDate) {
+    s.startDate = t;
+    s.lastCheckin = t;
+    s.currentDays = 1;
+    s.totalAttempts = (s.totalAttempts || 0) + 1;
+    showToast('Streak started! Day 1.');
+  } else if (s.lastCheckin === t) {
+    showToast('Already checked in today!');
+    return;
+  } else {
+    const gap = daysBetween(s.lastCheckin, t);
+    if (gap === 1) {
+      s.currentDays = (s.currentDays || 0) + 1;
+      s.lastCheckin = t;
+      showToast('Day ' + s.currentDays + ' — keep going!');
+    } else if (gap > 1) {
+      showToast('Missed a day — reset if you relapsed.');
+      return;
+    }
+  }
+  if (s.currentDays > (s.bestStreak || 0)) s.bestStreak = s.currentDays;
+  saveState(s);
+  render();
+}
+
+function openReset() {
+  const s = getState();
+  if (!s.startDate) { showToast('No active streak to reset.'); return; }
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+function confirmReset() {
+  closeModal();
+  const s = getState();
+  const t = today();
+  if (s.startDate) {
+    s.history = s.history || [];
+    s.history.push({ startDate: s.startDate, endDate: t, days: s.currentDays || 0 });
+  }
+  s.startDate = t;
+  s.lastCheckin = t;
+  s.currentDays = 1;
+  s.totalAttempts = (s.totalAttempts || 0) + 1;
+  if ((s.bestStreak || 0) < 1) s.bestStreak = 1;
+  saveState(s);
+  render();
+  showToast('Streak reset. Day 1 — you got this.');
+}
+
+render();
+</script>
+</body>
+</html>
